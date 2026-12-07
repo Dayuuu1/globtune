@@ -1,0 +1,30 @@
+[project]
+name = "globtune"
+version = "1.0.0"
+description = "Efectos de sonido para eventos en vivo: pads, bancos, secuencia de cues y teclas rápidas"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Dev_Dayuuu" }]
+dependencies = [
+    "flet==1.0.5",
+    "numpy==2.5.5",          # mezcla en tiempo real, formas de onda y síntesis de la demostración
+    "sounddevice==0.5.6",    # salida de audio con PortAudio (WASAPI, ASIO, MME, DirectSound)
+    "soundfile==0.14.0",     # lee WAV, MP3, OGG, FLAC y AIFF con libsndfile
+    "soxr==1.2.0",           # remuestreo de alta calidad cuando el archivo no coincide con la tarjeta
+    "pynput==1.8.2",         # teclas rápidas globales (opcionales) con la ventana en segundo plano
+    "mido==1.3.3",           # controladores MIDI: pads, GO, «Detener todo», volumen y luces
+    "python-rtmidi==1.5.8",  # puertos MIDI de Windows (backend de mido)
+    "segno==1.6.6",          # código QR del control remoto desde el celular
+]
+
+[tool.flet]
+org = "com.devdayuuu"
+product = "GlobTune"
+artifact = "GlobTune"
+company = "Dev_Dayuuu"
+copyright = "(c) 2026 Dev_Dayuuu"
+bundle_id = "com.devdayuuu.globtune"
+
+[tool.flet.app]
+path = "src"
+module = "main"
