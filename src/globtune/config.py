@@ -8,7 +8,7 @@ from .utils import guardar_json, leer_json
 APP_NOMBRE = "GlobTune"
 APP_VERSION = "1.0.0"
 AUTOR = "Dev_Dayuuu"
-CORREO_CONTACTO = "programadordevcode@gmail.com"
+CORREO_CONTACTO = "mmichaeldeyvis@gmail.com"   # errores y sugerencias (Ayuda)
 LEMA = "Efectos de sonido para eventos en vivo"
 
 EXTENSION = ".globtune"        # espectáculo (JSON con las rutas de los audios)
@@ -56,6 +56,7 @@ TAMANOS_TEXTO = {"chico": "Chico", "normal": "Normal", "grande": "Grande"}
 
 DEFECTOS = {
     "tema": "Dark",
+    "bienvenida_vista": False,  # la introducción de la primera vez ya se mostró
     "ultimo_espectaculo": "",
     "recientes": [],
     # Audio

@@ -4,14 +4,13 @@ import platform
 
 import flet as ft
 
-from globtune import atajos, config, licencias
+from globtune import config
 from globtune.audio import dispositivos
 from globtune.espectaculo import MODOS
 from globtune.utils import formatear_bytes, mostrar_en_carpeta
 
 from .ajustes_control import SeccionControl
-from .estilo import (COLORES, accion, actualizar, etiqueta, fila_ajuste, grupo_ajustes, insignia, tecla,
-                     texto_titulo)
+from .estilo import COLORES, accion, actualizar, etiqueta, fila_ajuste, grupo_ajustes, insignia, texto_titulo
 
 TEMAS = [("System", "Sistema"), ("Light", "Claro"), ("Dark", "Oscuro")]
 ROJO = COLORES["rojo"]
@@ -149,17 +148,15 @@ class PaginaAjustes:
             fila_ajuste(ft.Icons.TRENDING_DOWN, "Fundido de salida (nuevos)", None,
                         deslizador("fade_salida_defecto", 0, 5, 50, lambda v: f"{v:.1f} s")),
         ]
-        fijos = [r for r in atajos.RESERVADOS.items() if not (r[0].startswith("Ctrl+") and r[0][5:].isdigit())]
-        fijos.insert(6, ("Ctrl+1 … Ctrl+9", "Ir al banco 1 a 9"))
         teclado = [
             fila_ajuste(ft.Icons.PUBLIC, "Atajos globales",
                         "Los pads responden aunque estés en otra ventana (por ejemplo, proyectando PowerPoint). "
                         "Ojo: mientras esté activo, esas teclas disparan sonidos en cualquier programa.",
                         interruptor("atajos_globales", lambda v: app.activar_atajos_globales(v)), GRIS),
-            ft.Container(padding=ft.Padding.symmetric(horizontal=16, vertical=12), content=ft.Column([
-                ft.Row([ft.Container(tecla(atajos.visible(t) if "…" not in t else t, tam=12), width=150),
-                        ft.Text(d, size=13)], spacing=10) for t, d in fijos
-            ], spacing=8)),
+            fila_ajuste(ft.Icons.KEYBOARD_ALT, "Atajos de la app",
+                        "Esc, Espacio, Ctrl+E, Ctrl+L y los demás: la lista completa está en Ayuda",
+                        ft.TextButton(content="Ver los atajos", icon=ft.Icons.ARROW_FORWARD,
+                                      on_click=accion(app.ir_a, "ayuda")), GRIS),
         ]
         show = [
             fila_ajuste(ft.Icons.FACT_CHECK, "Revisión antes del show",
@@ -204,21 +201,17 @@ class PaginaAjustes:
             fila_ajuste(ft.Icons.LAYERS, "Flet + Flutter", "Interfaz Material 3",
                         insignia(f"Flet {flet.version.flet_version}"), GRIS),
         ]
-        acerca = ft.Container(padding=16, content=ft.Row([
-            ft.Image(src="icon.png", width=64, height=64, border_radius=18),
+        acerca = ft.Container(padding=ft.Padding.symmetric(horizontal=16, vertical=12), content=ft.Row([
+            ft.Image(src="icon.png", width=34, height=34, border_radius=10),
             ft.Column([
-                ft.Text(f"{config.APP_NOMBRE} {config.APP_VERSION}", size=20, weight=ft.FontWeight.W_900),
-                ft.Text(f"{config.LEMA} · Hecho por {config.AUTOR}", color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Row([
-                    ft.TextButton(content="Escríbenos", icon=ft.Icons.MAIL_OUTLINE, on_click=accion(
-                        app.abrir_url, f"mailto:{config.CORREO_CONTACTO}?subject={config.APP_NOMBRE}")),
-                    ft.TextButton(content="Carpeta de datos", icon=ft.Icons.FOLDER_OPEN,
-                                  on_click=accion(mostrar_en_carpeta, config.DATOS_DIR)),
-                    ft.TextButton(content="Licencias de terceros", icon=ft.Icons.GAVEL,
-                                  on_click=accion(self._licencias)),
-                ], spacing=0, wrap=True),
+                ft.Text(f"{config.APP_NOMBRE} {config.APP_VERSION}", weight=ft.FontWeight.W_600),
+                ft.Text("Versión, licencias de terceros y cómo escribirnos por errores o sugerencias",
+                        size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=2, expand=True),
-        ], spacing=16))
+            ft.TextButton(content="Carpeta de datos", icon=ft.Icons.FOLDER_OPEN,
+                          on_click=accion(mostrar_en_carpeta, config.DATOS_DIR)),
+            ft.TextButton(content="Ayuda", icon=ft.Icons.ARROW_FORWARD, on_click=accion(app.ir_a, "ayuda")),
+        ], spacing=14, vertical_alignment=ft.CrossAxisAlignment.CENTER))
 
         controles = [
             ft.Column([etiqueta("Configuración"), texto_titulo("Ajustes", 22)], spacing=0),
@@ -306,21 +299,6 @@ class PaginaAjustes:
 
     def _cambio_registro(self, activo):
         self.app.registro.activo = activo
-
-    def _licencias(self):
-        filas = [ft.ListTile(dense=True, title=ft.Text(f"{nombre} · {licencia}", weight=ft.FontWeight.W_600),
-                             subtitle=ft.Text(f"{uso} — {sitio}", size=12),
-                             on_click=accion(self.app.abrir_url, sitio))
-                 for nombre, uso, licencia, sitio in licencias.COMPONENTES]
-        self.app.mostrar_dialogo(ft.AlertDialog(
-            title=ft.Text("Licencias de terceros"),
-            content=ft.Container(width=600, height=440, content=ft.Column([
-                ft.Text(f"{config.APP_NOMBRE} está hecho con estos componentes de código abierto. Gracias a sus "
-                        "autores.", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Column(filas, spacing=0, scroll=ft.ScrollMode.AUTO, expand=True),
-                ft.Text(licencias.AVISO_LGPL, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-            ], spacing=8)),
-            actions=[ft.TextButton(content="Cerrar", on_click=accion(self.app.cerrar_dialogo))]))
 
     def _cambio_pares(self):
         self._reiniciar_audio()

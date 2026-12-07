@@ -14,6 +14,25 @@ Primero va la versión de escritorio; la de Android vendrá después sobre el mi
 
 ## Funciones
 
+**Inicio** (`src/escritorio/pagina_inicio.py`, `src/globtune/biblioteca.py`)
+- La app arranca en la **biblioteca de espectáculos**: los recientes y los de `Documentos\GlobTune\Espectáculos`,
+  cada uno con una portada que dibuja en miniatura su primer banco de pads, cantidad de sonidos, bancos y listas,
+  fecha de modificación y aviso si faltan archivos; búsqueda y orden por fecha o nombre.
+- El espectáculo abierto, con **Continuar**, exportar paquete, renombrar, guardar como y sus **notas del evento**.
+- **Nuevo espectáculo** crea su carpeta y lo abre en el Escenario con los **primeros pasos** (cargar audios o una
+  carpeta, música de fondo, secuencia). Si la app se abrió con doble clic en un archivo o el show quedó
+  bloqueado, arranca directo en el Escenario.
+- La primera vez muestra una **introducción** de seis pasos (`src/escritorio/bienvenida.py`), que se vuelve a
+  ver desde Ayuda.
+
+**Ayuda** (`src/escritorio/pagina_ayuda.py`)
+- **Soporte y sugerencias**: «Reportar un error» y «Enviar una sugerencia» abren el correo con un mensaje listo
+  para completar (versión, Windows y salida de audio incluidas) dirigido a **mmichaeldeyvis@gmail.com**; también
+  se puede copiar la dirección.
+- Primeros pasos con accesos directos, todos los atajos de teclado, preguntas frecuentes (no suena nada, formatos,
+  dónde se guarda, llevar a otra PC, archivos faltantes, celular, SmartScreen) y «Acerca de» con las licencias de
+  terceros.
+
 **Escenario** (`src/escritorio/escenario.py`)
 - Grilla de pads de colores por banco (de 2×1 a 10×8), con nombre, tecla, tiempo, barra de avance y estado:
   sonando (brilla), en pausa, varias voces (×2), música atenuada, en bucle, MIDI, par de salida, archivo faltante.
@@ -80,7 +99,7 @@ bloqueo.
 **Espectáculos** (`src/globtune/espectaculo.py`)
 - Carpeta con `nombre.globtune` (JSON) y sus audios, con rutas relativas; se guarda solo a cada cambio.
 - **Paquete `.gtpack`** con todos los audios (también las canciones de las listas) para llevarlo a otra PC.
-- Recientes, notas, **Buscar faltantes** y una **demostración** con efectos y una lista de música sintetizados
+- Notas, **Buscar faltantes** y una **demostración** con efectos y una lista de música sintetizados
   (`src/globtune/demo.py`).
 
 **Teclado**
@@ -105,10 +124,10 @@ repite el disparo. Con **Atajos globales** (Ajustes) los pads responden aunque l
 src/main.py            Punto de entrada (Flet)
 src/globtune/          Motor sin interfaz: config, utils, analisis (lectura, caché, LUFS), audio (mezclador
                        multicanal), reproductor, espectaculo, secuencia, musica, historial, registro, midi,
-                       remoto (+ remoto_pagina), atajos, licencias, demo
-src/escritorio/        Interfaz: app, escenario, editor, pagina_secuencia, pagina_musica, pagina_sonidos,
-                       igualar, pagina_espectaculos, pagina_ajustes, ajustes_control, revision, panel_vivo,
-                       estilo, animaciones
+                       remoto (+ remoto_pagina), atajos, licencias, demo, biblioteca
+src/escritorio/        Interfaz: app, pagina_inicio, bienvenida, escenario, editor, pagina_secuencia,
+                       pagina_musica, pagina_sonidos, igualar, pagina_ajustes, ajustes_control, pagina_ayuda,
+                       revision, panel_vivo, estilo, animaciones
 src/assets/            Ícono de la app (lo genera arte/generar_arte.py)
 arte/                  Logo en SVG + script que lo convierte a PNG e ICO
 pruebas/               prueba_motor.py (motor) y capturas.py (interfaz de extremo a extremo)
@@ -154,6 +173,10 @@ Para programadores) o la consola abierta como administrador; el script avisa si 
 `APP_VERSION` en `src/globtune/config.py`. Mientras el instalador no esté firmado con un certificado de firma de
 código, Windows SmartScreen muestra «Windows protegió tu PC» la primera vez (Más información › Ejecutar de todas
 formas).
+
+## Soporte
+
+Errores y sugerencias: **mmichaeldeyvis@gmail.com** (en la app: Ayuda › Reportar un error).
 
 ## Consejos para el evento
 

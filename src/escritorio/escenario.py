@@ -12,8 +12,8 @@ from globtune.espectaculo import LIMITES_GRILLA, MODOS
 from globtune.utils import mostrar_en_carpeta, plural, tiempo
 
 from .animaciones import destello
-from .estilo import (DEGRADADO_MARCA, accion, actualizar, chip_opcion, color_pad, degradado, editable,
-                     estado_vacio, etiqueta, tarea, tecla)
+from .estilo import (COLORES, DEGRADADO_MARCA, accion, actualizar, chip_opcion, color_pad, degradado, editable,
+                     estado_vacio, etiqueta, icono_degradado, tarea, tecla)
 
 TAMANOS = {"chico": 13, "normal": 16, "grande": 20}
 ICONOS_MODO = {"reiniciar": ft.Icons.REPLAY, "alternar": ft.Icons.PLAY_CIRCLE_OUTLINE,
@@ -420,6 +420,9 @@ class PaginaEscenario:
         columnas, filas = banco["columnas"], banco["filas"]
         por_posicion = {s["pos"]: s for s in banco["sonidos"]}
         self.pads = {}
+        if not banco["sonidos"] and not self.app.modo_edicion and not any(True for _ in esp.sonidos()):
+            self.grilla.controls = [self._primeros_pasos()]
+            return
         if not banco["sonidos"] and not self.app.modo_edicion:
             self.grilla.controls = [ft.Container(expand=True, alignment=ft.Alignment.CENTER, content=estado_vacio(
                 ft.Icons.GRID_VIEW_ROUNDED, "Banco vacío",
@@ -442,6 +445,76 @@ class PaginaEscenario:
                                      vertical_alignment=ft.CrossAxisAlignment.STRETCH))
         self.grilla.controls = filas_ctrl
         self.pintar_estados(self.app.reproductor.estados(), forzar=True)
+
+    def _primeros_pasos(self):
+        """Espectáculo recién creado (sin ningún sonido): qué hacer para dejarlo listo."""
+        app = self.app
+        esp = self.espectaculo
+
+        def paso(icono, colores, titulo, texto, botones):
+            return ft.Container(
+                padding=ft.Padding.symmetric(horizontal=18, vertical=14),
+                content=ft.Row([
+                    icono_degradado(icono, colores, tam=44, radio=14, tam_icono=22),
+                    ft.Column([
+                        ft.Text(titulo, size=15, weight=ft.FontWeight.W_800),
+                        ft.Text(texto, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Container(ft.Row(botones, spacing=8, wrap=True), padding=ft.Padding.only(top=6)),
+                    ], spacing=2, expand=True),
+                ], spacing=16, vertical_alignment=ft.CrossAxisAlignment.START),
+            )
+
+        separador = ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT)
+        pasos = ft.Container(
+            width=760, border_radius=18, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT), clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            content=ft.Column([
+                paso(ft.Icons.LIBRARY_ADD, COLORES["naranja"], "1. Carga tus sonidos y efectos",
+                     "Aplausos, cortinas, anuncios, canciones… Cada audio se vuelve un pad que suena con un clic o "
+                     "con una tecla.",
+                     [ft.FilledButton(content="Agregar audios…", icon=ft.Icons.AUDIO_FILE,
+                                      on_click=tarea(app.agregar_desde_selector)),
+                      ft.OutlinedButton(content="Una carpeta completa…", icon=ft.Icons.CREATE_NEW_FOLDER,
+                                        on_click=tarea(app.agregar_desde_carpeta))]),
+                separador,
+                paso(ft.Icons.QUEUE_MUSIC, COLORES["cian"], "2. Agrega música de fondo",
+                     "Canciones para el ingreso, la cena o el baile, con fundido entre una y otra. Bajan solas "
+                     "cuando suena un anuncio.",
+                     [ft.OutlinedButton(content="Ir a Música", icon=ft.Icons.ARROW_FORWARD,
+                                        on_click=accion(app.ir_a, "musica"))]),
+                separador,
+                paso(ft.Icons.PLAYLIST_PLAY, COLORES["turquesa"], "3. Arma la secuencia (opcional)",
+                     "Si el evento tiene guion, ordena los momentos y avánzalos uno a uno con la barra "
+                     "espaciadora.",
+                     [ft.OutlinedButton(content="Ir a Secuencia", icon=ft.Icons.ARROW_FORWARD,
+                                        on_click=accion(app.ir_a, "secuencia"))]),
+            ], spacing=0),
+        )
+        consejo = ft.Container(
+            width=760, padding=ft.Padding.symmetric(horizontal=14, vertical=8), border_radius=12,
+            bgcolor=ft.Colors.with_opacity(0.08, ft.Colors.PRIMARY),
+            content=ft.Row([
+                ft.Icon(ft.Icons.LIGHTBULB_OUTLINE, size=18, color=ft.Colors.PRIMARY),
+                ft.Text("Copia tus audios dentro de la carpeta del espectáculo: así se lleva completo a otra PC.",
+                        size=12, expand=True),
+                ft.TextButton(content="Abrir la carpeta", icon=ft.Icons.FOLDER_OPEN,
+                              on_click=accion(lambda: mostrar_en_carpeta(esp.carpeta) if esp.carpeta else None)),
+            ], spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+        )
+        return ft.Column([
+            ft.Container(height=6),
+            icono_degradado(ft.Icons.ROCKET_LAUNCH, DEGRADADO_MARCA, tam=72, radio=22, tam_icono=36),
+            ft.Text(f"«{esp.nombre}» está listo", size=24, weight=ft.FontWeight.W_900,
+                    text_align=ft.TextAlign.CENTER),
+            ft.Text("Todavía no tiene sonidos. Estos pasos lo dejan listo para el evento.", size=14,
+                    color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.CENTER),
+            ft.Container(height=4),
+            pasos,
+            consejo,
+            ft.Text("Formatos: " + " · ".join(f.upper() for f in ("wav", "mp3", "ogg", "opus", "flac", "aiff")),
+                    size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+        ], spacing=10, expand=True, scroll=ft.ScrollMode.AUTO,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
     def _celda(self, pos, sonido):
         edicion = self.app.modo_edicion

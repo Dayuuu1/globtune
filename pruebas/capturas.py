@@ -23,13 +23,17 @@ SALIDA = os.path.join(RAIZ, "pruebas", "capturas")
 VENTANA = {"viewport": {"width": 1440, "height": 900}, "device_scale_factor": 1}
 # pantalla → (segundos de espera, teclas que se aprietan antes de la foto)
 PANTALLAS = {
+    "inicio": (7, []),
+    "bienvenida": (7, []),
+    "bienvenida_pasos": (7, []),
+    "nuevo": (7, []),
+    "ayuda": (6, []),
     "escenario": (7, []),
     "teclado": (1, ["m", "a", "q"]),
     "edicion": (6, []),
     "editor": (7, []),
     "secuencia": (7, []),
     "sonidos": (6, []),
-    "espectaculos": (6, []),
     "ajustes": (6, []),
     "concurso": (6, []),
     "claro": (7, []),
@@ -47,7 +51,10 @@ PANTALLAS = {
     "faders": (7, []),
     "salida_pad": (7, []),
     "licencias": (6, []),
+    "inicio_claro": (7, []),
 }
+# Pantallas que se fotografían donde arranca la app (Inicio); el resto, desde el Escenario.
+EN_INICIO = {"inicio", "bienvenida", "bienvenida_pasos", "inicio_claro"}
 PIN_PRUEBA = "2468"
 CELULAR = {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
 
@@ -63,8 +70,18 @@ def preparar(datos):
     os.environ["GLOBTUNE_DOCUMENTOS"] = os.path.join(datos, "Documentos")
     sys.path.insert(0, SRC)
     from globtune import config, demo
+    from globtune.espectaculo import Espectaculo
     ruta = demo.crear()
-    config.Ajustes().actualizar(ultimo_espectaculo=ruta, tema="Dark", modo_edicion=False)
+    # Dos espectáculos más para que Inicio muestre una biblioteca: uno armado y otro recién creado.
+    sonidos = [s for _, s in Espectaculo.cargar(ruta).sonidos()]
+    graduacion = Espectaculo.nuevo("Graduación 2026")
+    graduacion.configurar_banco(0, nombre="Ceremonia", columnas=5, filas=3)
+    for i, sonido in enumerate(sonidos[:11]):
+        graduacion.agregar_sonido(0, sonido["archivo"], i, nombre=sonido["nombre"], color=sonido["color"])
+    graduacion.guardar()
+    concurso = Espectaculo.nuevo("Concurso de talentos")
+    config.Ajustes().actualizar(ultimo_espectaculo=ruta, recientes=[ruta, graduacion.ruta, concurso.ruta],
+                                tema="Dark", modo_edicion=False)
 
 
 def servidor(pantalla, puerto, datos):
@@ -78,7 +95,9 @@ def servidor(pantalla, puerto, datos):
     from escritorio.app import AppEscritorio
     from globtune import config
 
-    config.Ajustes().actualizar(tema="Light" if pantalla == "claro" else "Dark",
+    # Cada pantalla empieza con la demostración abierta (la pantalla «nuevo» crea y abre otro espectáculo).
+    config.Ajustes().actualizar(tema="Light" if pantalla in ("claro", "inicio_claro") else "Dark",
+                                ultimo_espectaculo=config.DEMO_ESPECTACULO, bienvenida_vista=pantalla != "bienvenida",
                                 modo_edicion=pantalla == "edicion", bloqueado=False, pin_bloqueo="",
                                 remoto=pantalla in ("remoto", "celular"), remoto_pin=PIN_PRUEBA,
                                 pares_salida=2 if pantalla in ("faders", "salida_pad") else 1,
@@ -88,6 +107,8 @@ def servidor(pantalla, puerto, datos):
         app = AppEscritorio(page)
         page.data = app
         await app.iniciar()
+        if pantalla not in EN_INICIO:
+            app.ir_a("escenario")
         esp = app.espectaculo
         nombres = {s["nombre"]: s for _, s in esp.sonidos()}
 
@@ -109,8 +130,12 @@ def servidor(pantalla, puerto, datos):
         elif pantalla == "sonidos":
             disparar("Música de fondo")
             app.ir_a("sonidos")
-        elif pantalla in ("espectaculos", "ajustes"):
+        elif pantalla in ("ajustes", "ayuda"):
             app.ir_a(pantalla)
+        elif pantalla == "bienvenida_pasos":
+            app.mostrar_bienvenida()._ir(2)
+        elif pantalla == "nuevo":
+            app.nuevo_espectaculo("Fiesta de fin de año")
         elif pantalla == "concurso":
             app.escenario.ir_banco(1)
             disparar("Respuesta correcta", "Cuenta regresiva")
@@ -168,8 +193,8 @@ def servidor(pantalla, puerto, datos):
             esp.actualizar_sonido(nombres["Campana de anuncio"]["id"], salida=1)
             app.escenario.editar(nombres["Campana de anuncio"]["id"])
         elif pantalla == "licencias":
-            app.ir_a("ajustes")
-            app.paginas["ajustes"]._licencias()
+            app.ir_a("ayuda")
+            app.paginas["ayuda"]._licencias()
         elif pantalla == "remoto":
             app.ir_a("ajustes")
             await asyncio.sleep(1.0)
@@ -239,9 +264,10 @@ def fotografiar(pantallas):
                     proceso.wait(timeout=20)
             with open(registro, encoding="utf-8", errors="replace") as log:
                 texto = log.read()
-            # Solo cuentan los errores del código de GlobTune (al cerrar el navegador el servidor web
-            # siempre se queja de la conexión cortada).
-            propios = [b for b in texto.split("Traceback")[1:] if "src\\escritorio" in b or "src\\globtune" in b]
+            # Solo cuentan los errores del código de GlobTune y de la preparación de cada pantalla (al cerrar el
+            # navegador el servidor web siempre se queja de la conexión cortada).
+            propios = [b for b in texto.split("Traceback")[1:]
+                       if "src\\escritorio" in b or "src\\globtune" in b or "pruebas\\capturas.py" in b]
             if propios:
                 errores.append(pantalla)
                 print(f"  ⚠ {pantalla}: hubo errores, revisa {os.path.relpath(registro, RAIZ)}")

@@ -26,8 +26,8 @@ from .animaciones import Ondas
 from .estilo import DEGRADADO_MARCA, DEGRADADO_PANICO, actualizar, color_pad, degradado, editable, tema
 
 TEMAS = {"System": ft.ThemeMode.SYSTEM, "Light": ft.ThemeMode.LIGHT, "Dark": ft.ThemeMode.DARK}
-PAGINAS = ["escenario", "secuencia", "musica", "sonidos", "espectaculos", "ajustes"]
-PAGINAS_BLOQUEADAS = {"espectaculos", "ajustes"}   # con el show bloqueado no se entra
+PAGINAS = ["inicio", "escenario", "secuencia", "musica", "sonidos", "ajustes", "ayuda"]
+PAGINAS_BLOQUEADAS = {"inicio", "ajustes"}   # con el show bloqueado no se entra
 INTERVALO = 1 / 15          # refresco de lo que suena (pads, panel, vúmetros)
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 
@@ -54,7 +54,8 @@ class Intro:
                               alignment=ft.MainAxisAlignment.CENTER, spacing=6),
         )
 
-    async def reproducir(self, page):
+    async def reproducir(self, page, esperar=None):
+        """Anima el logo; si hay `esperar` (una tarea), no se va hasta que termine."""
         self.ondas.iniciar(page)
         await asyncio.sleep(0.06)
         self.logo.scale = 1.0
@@ -63,6 +64,11 @@ class Intro:
         self.textos.opacity = 1
         self.textos.update()
         await asyncio.sleep(0.75)
+        if esperar is not None:
+            try:
+                await esperar
+            except Exception:
+                traceback.print_exc()  # la app sigue: se ve Inicio aunque no se haya podido abrir nada
         self.control.opacity = 0
         self.control.update()
         await asyncio.sleep(0.36)
@@ -75,7 +81,8 @@ class AppEscritorio:
     def __init__(self, page: ft.Page):
         from .escenario import PaginaEscenario
         from .pagina_ajustes import PaginaAjustes
-        from .pagina_espectaculos import PaginaEspectaculos
+        from .pagina_ayuda import PaginaAyuda
+        from .pagina_inicio import PaginaInicio
         from .pagina_musica import PaginaMusica
         from .pagina_secuencia import PaginaSecuencia
         from .pagina_sonidos import PaginaSonidos
@@ -101,7 +108,7 @@ class AppEscritorio:
         self.remoto = ServidorRemoto(self._remoto_desde_hilo)
         self._version_remota = None
         self._numero_remoto = 0
-        self.pagina_actual = "escenario"
+        self.pagina_actual = "inicio"
         self._campo_con_foco = None
         self._oyentes = {"espectaculo": [], "cambios": [], "duraciones": [], "secuencia": [], "modo": [], "midi": [],
                          "remoto": []}
@@ -115,6 +122,7 @@ class AppEscritorio:
         # Servicios de Flet (se registran solos en la página; hay que guardarlos).
         self.selector = ft.FilePicker()
         self.navegador = ft.UrlLauncher()
+        self.portapapeles = ft.Clipboard()
 
         page.title = config.APP_NOMBRE
         page.theme = tema()
@@ -137,12 +145,13 @@ class AppEscritorio:
 
         self.escenario = PaginaEscenario(self)
         self.paginas = {
+            "inicio": PaginaInicio(self),
             "escenario": self.escenario,
             "secuencia": PaginaSecuencia(self),
             "musica": PaginaMusica(self),
             "sonidos": PaginaSonidos(self),
-            "espectaculos": PaginaEspectaculos(self),
             "ajustes": PaginaAjustes(self),
+            "ayuda": PaginaAyuda(self),
         }
         self.panel = PanelVivo(self)
         self.suscribir("cambios", self._sincronizar_musica)
@@ -157,6 +166,8 @@ class AppEscritorio:
                 shadow=ft.BoxShadow(blur_radius=18, spread_radius=-6, color=ft.Colors.with_opacity(0.6, "#7C3AED")),
             ),
             destinations=[
+                ft.NavigationRailDestination(icon=ft.Icons.HOME_OUTLINED, selected_icon=ft.Icons.HOME_ROUNDED,
+                                             label="Inicio"),
                 ft.NavigationRailDestination(icon=ft.Icons.GRID_VIEW_OUTLINED, selected_icon=ft.Icons.GRID_VIEW_ROUNDED,
                                              label="Escenario"),
                 ft.NavigationRailDestination(icon=ft.Icons.FORMAT_LIST_NUMBERED, selected_icon=ft.Icons.PLAYLIST_PLAY,
@@ -165,14 +176,14 @@ class AppEscritorio:
                                              label="Música"),
                 ft.NavigationRailDestination(icon=ft.Icons.LIBRARY_MUSIC_OUTLINED,
                                              selected_icon=ft.Icons.LIBRARY_MUSIC, label="Sonidos"),
-                ft.NavigationRailDestination(icon=ft.Icons.FOLDER_SPECIAL_OUTLINED,
-                                             selected_icon=ft.Icons.FOLDER_SPECIAL, label="Espectáculos"),
                 ft.NavigationRailDestination(icon=ft.Icons.SETTINGS_OUTLINED, selected_icon=ft.Icons.SETTINGS,
                                              label="Ajustes"),
+                ft.NavigationRailDestination(icon=ft.Icons.HELP_OUTLINE, selected_icon=ft.Icons.HELP,
+                                             label="Ayuda"),
             ],
         )
         self.cuerpo = ft.AnimatedSwitcher(
-            content=self.escenario.control, expand=True, duration=220, reverse_duration=120,
+            content=self.paginas["inicio"].control, expand=True, duration=220, reverse_duration=120,
             transition=ft.AnimatedSwitcherTransition.FADE, switch_in_curve=ft.AnimationCurve.EASE_OUT,
         )
         self.intro = Intro()
@@ -191,9 +202,14 @@ class AppEscritorio:
 
     async def iniciar(self):
         self.reproductor.iniciar()
-        await self.intro.reproducir(self.page)
-        await self._abrir_inicial()
-        self.escenario.al_mostrar()
+        # El último espectáculo se abre mientras se ve el logo.
+        await self.intro.reproducir(self.page, asyncio.ensure_future(self._abrir_inicial()))
+        # Se empieza en Inicio con la biblioteca de espectáculos, salvo que se haya abierto un archivo con
+        # doble clic o que el show haya quedado bloqueado (la PC se reinició en pleno evento).
+        directo = bool(config.ARCHIVO_INICIAL) or self.bloqueado
+        self.ir_a("escenario" if directo else "inicio")
+        if not directo and not self.ajustes["bienvenida_vista"]:
+            self.mostrar_bienvenida()
         if self.ajustes["atajos_globales"]:
             self.activar_atajos_globales(True, avisar=False)
         if self.ajustes["midi_entrada"]:
@@ -290,6 +306,7 @@ class AppEscritorio:
             self.aviso(f"Faltan los archivos de {plural(len(faltan), 'sonido')}", "Buscarlos",
                        lambda: self.page.run_task(self.buscar_faltantes), duracion=8000)
 
+    @editable
     def nuevo_espectaculo(self, nombre):
         try:
             espectaculo = Espectaculo.nuevo(nombre.strip() or "Espectáculo sin título")
@@ -298,7 +315,8 @@ class AppEscritorio:
             return
         self._usar(espectaculo)
         self.ir_a("escenario")
-        self.aviso(f"Espectáculo creado en {espectaculo.carpeta}", duracion=5000)
+        self.aviso(f"«{espectaculo.nombre}» está listo: agrégale tus audios", "Abrir su carpeta",
+                   lambda: mostrar_en_carpeta(espectaculo.carpeta), duracion=6000)
 
     def cambio(self, sonidos=None, que=None):
         """Llamar después de modificar el espectáculo: guarda solo, anota el paso para deshacerlo y repinta.
@@ -896,6 +914,10 @@ class AppEscritorio:
         from .revision import Revision
         Revision(self)
 
+    def mostrar_bienvenida(self):
+        from .bienvenida import Bienvenida
+        return Bienvenida(self)
+
     def ver_registro(self):
         from .revision import ver_registro
         ver_registro(self)
@@ -1219,8 +1241,9 @@ class AppEscritorio:
                      ft.FilledButton(content=boton, on_click=si, style=estilo)],
         ))
 
-    def pedir_texto(self, titulo, etiqueta_, valor, al_aceptar, boton="Guardar", ayuda=None):
-        campo = self.campo(label=etiqueta_, value=valor, autofocus=True, border_radius=12, width=420)
+    def pedir_texto(self, titulo, etiqueta_, valor, al_aceptar, boton="Guardar", ayuda=None, sugerencia=None):
+        campo = self.campo(label=etiqueta_, value=valor, autofocus=True, border_radius=12, width=420,
+                           hint_text=sugerencia)
 
         async def aceptar(_=None):
             texto = (campo.value or "").strip()
@@ -1262,6 +1285,14 @@ class AppEscritorio:
 
     def abrir_url(self, url):
         self.page.run_task(self.navegador.launch_url, url)
+
+    async def copiar(self, texto, aviso="Copiado"):
+        try:
+            await self.portapapeles.set(texto)
+        except Exception as e:
+            self.aviso(f"No se pudo copiar: {e}")
+            return
+        self.aviso(aviso, duracion=2500)
 
     def cambiar_tema(self, clave):
         self.ajustes.actualizar(tema=clave)
